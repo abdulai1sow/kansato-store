@@ -1,0 +1,1 @@
+# kansato-store
