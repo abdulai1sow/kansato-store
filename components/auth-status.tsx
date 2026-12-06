@@ -2,9 +2,15 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { createClient } from "@/lib/supabase/client";
+import { signOutUser } from "@/lib/firebase/client";
 
-export function AuthStatus({ email }: { email: string | null }) {
+export function AuthStatus({
+  email,
+  isAdmin,
+}: {
+  email: string | null;
+  isAdmin?: boolean;
+}) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
 
@@ -21,15 +27,25 @@ export function AuthStatus({ email }: { email: string | null }) {
 
   async function onSignOut() {
     setPending(true);
-    const supabase = createClient();
-    await supabase.auth.signOut();
-    setPending(false);
-    router.push("/");
-    router.refresh();
+    try {
+      await signOutUser();
+    } finally {
+      setPending(false);
+      router.push("/");
+      router.refresh();
+    }
   }
 
   return (
     <div className="flex items-center gap-3">
+      {isAdmin && (
+        <a
+          href="/admin"
+          className="inline-flex h-9 items-center rounded-full bg-forest/15 px-3.5 text-[11px] font-semibold uppercase tracking-wider text-forest-dark transition hover:bg-forest hover:text-paper"
+        >
+          ⚙ Admin
+        </a>
+      )}
       <span className="hidden max-w-[10rem] truncate text-[11px] font-semibold uppercase tracking-[0.14em] text-ink/50 sm:inline">
         {email}
       </span>

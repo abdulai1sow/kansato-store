@@ -51,6 +51,7 @@ export function CartPanel() {
           stripe_price_id: line.product.stripe_price_id as string,
           quantity: line.quantity,
         })),
+        { pickupAtStore: true },
       );
 
       if ("error" in result) {
@@ -185,6 +186,14 @@ export function CartPanel() {
               {formatPrice(subtotal)}
             </span>
           </div>
+
+          <div className="mb-4 rounded-2xl border border-forest/20 bg-forest/5 px-3 py-3 text-sm text-ink/75">
+            <p className="font-medium text-ink">Pickup at store only</p>
+            <p className="mt-1 text-xs uppercase tracking-[0.12em] text-ink/45">
+              All orders are collected in person
+            </p>
+          </div>
+
           {error && (
             <p className="mb-3 rounded-xl bg-coral/10 px-3 py-2 text-sm text-coral-dark">
               {error}
@@ -196,7 +205,7 @@ export function CartPanel() {
             disabled={pending || lines.length === 0}
             className="h-14 w-full rounded-full bg-coral text-sm font-semibold uppercase tracking-[0.18em] text-paper shadow-sm shadow-coral/30 transition hover:bg-coral-dark active:scale-[0.99] disabled:cursor-not-allowed disabled:bg-ink/15 disabled:text-ink/40 disabled:shadow-none"
           >
-            {pending ? "Redirecting…" : "Proceed to checkout"}
+            {pending ? "Redirecting…" : "Proceed to pickup checkout"}
           </button>
           <p className="mt-3 text-center text-[11px] uppercase tracking-[0.12em] text-ink/40">
             Secure payment via Stripe

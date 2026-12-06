@@ -2,7 +2,10 @@
 
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
+import {
+  signInWithEmailAndPassword,
+  signUpWithEmailAndPassword,
+} from "@/lib/firebase/client";
 
 type Mode = "sign-in" | "sign-up";
 
@@ -27,54 +30,53 @@ export function AuthForm() {
     setNotice(null);
     setPending(true);
 
-    const supabase = createClient();
+    try {
+      if (mode === "sign-up") {
+        const parsedAge = Number(age);
+        if (!Number.isInteger(parsedAge) || parsedAge < 13 || parsedAge > 120) {
+          setPending(false);
+          setError("Enter an age between 13 and 120.");
+          return;
+        }
 
-    if (mode === "sign-up") {
-      const parsedAge = Number(age);
-      if (!Number.isInteger(parsedAge) || parsedAge < 13 || parsedAge > 120) {
+        if (!fullName.trim()) {
+          setPending(false);
+          setError("Please enter your full name.");
+          return;
+        }
+
+        await signUpWithEmailAndPassword({
+          email,
+          password,
+          fullName: fullName.trim(),
+          age: parsedAge,
+          phone: phone.trim(),
+        });
+
         setPending(false);
-        setError("Enter an age between 13 and 120.");
+        setMode("sign-in");
+        setFullName("");
+        setAge("");
+        setPhone("");
+        setPassword("");
+        setNotice("Account created successfully. You can sign in now.");
         return;
       }
 
-      const { error: signUpError } = await supabase.auth.signUp({
-        email,
-        password,
-        options: {
-          emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`,
-          data: {
-            full_name: fullName,
-            age: parsedAge,
-            phone,
-          },
-        },
-      });
-
+      await signInWithEmailAndPassword(email, password);
       setPending(false);
-
-      if (signUpError) {
-        setError(signUpError.message);
-        return;
-      }
-
-      setNotice("Check your email to confirm your account.");
-      return;
+      router.push(next);
+      router.refresh();
+    } catch (err) {
+      setPending(false);
+      const message =
+        err instanceof Error ? err.message : "Something went wrong.";
+      setError(
+        message.includes("Missing Firebase config")
+          ? "Firebase is not configured yet. Add your Firebase project values to .env.local."
+          : message,
+      );
     }
-
-    const { error: signInError } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    });
-
-    setPending(false);
-
-    if (signInError) {
-      setError(signInError.message);
-      return;
-    }
-
-    router.push(next);
-    router.refresh();
   }
 
   return (
@@ -222,7 +224,7 @@ export function AuthForm() {
         <button
           type="submit"
           disabled={pending}
-          className="mt-2 h-12 rounded-full bg-forest text-sm font-semibold uppercase tracking-[0.16em] text-paper transition hover:bg-forest-dark disabled:cursor-not-allowed disabled:bg-ink/20"
+          className="mt-2 h-12 rounded-full bg-forest px-5 text-[11px] font-semibold uppercase tracking-[0.16em] text-paper transition hover:bg-forest-dark disabled:opacity-60"
         >
           {pending
             ? "Please wait…"

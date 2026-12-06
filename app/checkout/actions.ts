@@ -2,7 +2,8 @@
 
 import { headers } from "next/headers";
 import Stripe from "stripe";
-import { createClient } from "@/lib/supabase/server";
+import { getCurrentSession } from "@/lib/firebase/server";
+import { getAdminDb } from "@/lib/firebase/admin";
 
 const MAX_LINE_ITEMS = 100;
 const MAX_QUANTITY = 99;
@@ -14,6 +15,10 @@ export type CheckoutLineItem = {
 };
 
 export type CheckoutResult = { url: string } | { error: string };
+
+export type CheckoutOptions = {
+  pickupAtStore?: boolean;
+};
 
 function getStripe() {
   const key = process.env.STRIPE_SECRET_KEY;
@@ -67,28 +72,32 @@ type CatalogPrice = {
 
 export async function createCheckoutSession(
   lineItems: CheckoutLineItem[],
+  options: CheckoutOptions = {},
 ): Promise<CheckoutResult> {
   const items = normalizeLineItems(lineItems);
   if (!items) return { error: "Invalid line items." };
 
-  const supabase = await createClient();
-  const {
-    data: { user },
-    error: userError,
-  } = await supabase.auth.getUser();
-
-  if (userError || !user)
+  const session = await getCurrentSession();
+  if (!session.uid || !session.email) {
     return { error: "You must be signed in to check out." };
+  }
+
+  const db = getAdminDb();
+  if (!db) {
+    return { error: "Firebase admin is not configured." };
+  }
 
   const priceIds = items.map((item) => item.stripe_price_id);
-  const { data, error: productsError } = await supabase
-    .from("products")
-    .select("stripe_price_id, stock")
-    .in("stripe_price_id", priceIds);
+  const productsSnapshot = await db
+    .collection("products")
+    .where("stripe_price_id", "in", priceIds)
+    .get();
 
-  const products = (data ?? []) as CatalogPrice[];
+  const products = productsSnapshot.docs.map((doc) => ({
+    ...(doc.data() as CatalogPrice),
+  })) as CatalogPrice[];
 
-  if (productsError || products.length !== priceIds.length) {
+  if (products.length !== priceIds.length) {
     return { error: "One or more items are unavailable." };
   }
 
@@ -98,28 +107,38 @@ export async function createCheckoutSession(
 
   for (const item of items) {
     const stock = stockByPrice.get(item.stripe_price_id) ?? 0;
-    if (item.quantity > stock)
+    if (item.quantity > stock) {
       return { error: "One or more items are out of stock." };
+    }
   }
 
   const headerStore = await headers();
   const origin = headerStore.get("origin") ?? process.env.NEXT_PUBLIC_SITE_URL;
   if (!origin) return { error: "Missing site URL." };
 
-  const session = await getStripe().checkout.sessions.create({
+  const stripe = getStripe();
+  const paymentSession = await stripe.checkout.sessions.create({
     mode: "payment",
-    client_reference_id: user.id,
-    customer_email: user.email ?? undefined,
+    client_reference_id: session.uid,
+    customer_email: session.email ?? undefined,
     line_items: items.map((item) => ({
       price: item.stripe_price_id,
       quantity: item.quantity,
     })),
-    metadata: { user_id: user.id },
-    payment_intent_data: { metadata: { user_id: user.id } },
+    metadata: {
+      user_id: session.uid,
+      pickup_at_store: options.pickupAtStore ? "true" : "false",
+    },
+    payment_intent_data: {
+      metadata: {
+        user_id: session.uid,
+        pickup_at_store: options.pickupAtStore ? "true" : "false",
+      },
+    },
     success_url: `${origin}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${origin}/`,
   });
 
-  if (!session.url) return { error: "Could not start checkout." };
-  return { url: session.url };
+  if (!paymentSession.url) return { error: "Could not start checkout." };
+  return { url: paymentSession.url };
 }

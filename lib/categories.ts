@@ -1,6 +1,13 @@
 import type { Product } from "@/lib/types";
 
-export const CATEGORIES = ["Home", "Table", "Pantry"] as const;
+export const CATEGORIES = [
+  "Home",
+  "Table",
+  "Pantry",
+  "Produce",
+  "Bakery",
+  "Grocery",
+] as const;
 
 const CATEGORY_BY_NAME: Record<string, (typeof CATEGORIES)[number]> = {
   "Cedar incense": "Home",
@@ -9,6 +16,15 @@ const CATEGORY_BY_NAME: Record<string, (typeof CATEGORIES)[number]> = {
   "Stoneware cup": "Table",
   "Linen napkin set": "Table",
   "Olive oil, 500ml": "Pantry",
+  Bananas: "Produce",
+  Apples: "Produce",
+  Spinach: "Produce",
+  "Sourdough loaf": "Bakery",
+  Croissants: "Bakery",
+  "Whole grain bread": "Bakery",
+  Milk: "Grocery",
+  Eggs: "Grocery",
+  Rice: "Grocery",
 };
 
 type ProductRow = Omit<Product, "category"> & { category?: string | null };
@@ -17,6 +33,6 @@ export function withCategory(product: ProductRow): Product {
   const fromDatabase = product.category?.trim();
   return {
     ...product,
-    category: fromDatabase || CATEGORY_BY_NAME[product.name] || "Home",
+    category: fromDatabase || CATEGORY_BY_NAME[product.name] || "Grocery",
   };
 }

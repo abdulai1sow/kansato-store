@@ -12,10 +12,12 @@ export function Storefront({
   products,
   userEmail,
   firstName,
+  isAdmin,
 }: {
   products: Product[];
   userEmail: string | null;
   firstName: string | null;
+  isAdmin?: boolean;
 }) {
   return (
     <CartProvider>
@@ -23,6 +25,7 @@ export function Storefront({
         products={products}
         userEmail={userEmail}
         firstName={firstName}
+        isAdmin={isAdmin}
       />
     </CartProvider>
   );
@@ -32,10 +35,12 @@ function StorefrontView({
   products,
   userEmail,
   firstName,
+  isAdmin,
 }: {
   products: Product[];
   userEmail: string | null;
   firstName: string | null;
+  isAdmin?: boolean;
 }) {
   const { itemCount, openCart } = useCart();
   const [category, setCategory] = useState<string>("All");
@@ -63,11 +68,14 @@ function StorefrontView({
     <>
       <header className="sticky top-0 z-30 border-b border-mist/70 bg-paper/85 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5">
-          <p className="font-display text-2xl tracking-tight text-forest-dark">
+          <a
+            href="/"
+            className="font-display text-2xl tracking-tight text-forest-dark transition hover:text-forest"
+          >
             Kansato
-          </p>
+          </a>
           <div className="flex items-center gap-3">
-            <AuthStatus email={userEmail} />
+            <AuthStatus email={userEmail} isAdmin={isAdmin} />
             <button
               type="button"
               onClick={openCart}
@@ -158,6 +166,93 @@ function StorefrontView({
           </div>
         )}
       </main>
+
+      <footer className="border-t border-mist bg-forest">
+        <div className="mx-auto max-w-6xl px-5 py-14">
+          <div className="grid grid-cols-2 gap-10 sm:grid-cols-4">
+            <div className="col-span-2 sm:col-span-1">
+              <p className="font-display text-2xl tracking-tight text-paper">
+                Kansato
+              </p>
+              <p className="mt-3 max-w-xs text-sm leading-6 text-paper/60">
+                Small-batch goods for the home, the table, and the pantry.
+              </p>
+            </div>
+
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-paper/45">
+                Shop
+              </p>
+              <ul className="mt-4 space-y-2 text-sm text-paper/75">
+                <li>
+                  <a href="/" className="transition hover:text-paper">
+                    All products
+                  </a>
+                </li>
+                {categories.map((name) => (
+                  <li key={name}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCategory(name);
+                        window.scrollTo({ top: 0, behavior: "smooth" });
+                      }}
+                      className="text-left transition hover:text-paper"
+                    >
+                      {name}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-paper/45">
+                Account
+              </p>
+              <ul className="mt-4 space-y-2 text-sm text-paper/75">
+                <li>
+                  <a href="/login" className="transition hover:text-paper">
+                    {userEmail ? "Manage account" : "Sign in"}
+                  </a>
+                </li>
+                {isAdmin && (
+                  <li>
+                    <a
+                      href="/admin"
+                      className="font-medium text-gold transition hover:text-paper"
+                    >
+                      ⚙ Admin Dashboard
+                    </a>
+                  </li>
+                )}
+              </ul>
+            </div>
+
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-paper/45">
+                Support
+              </p>
+              <ul className="mt-4 space-y-2 text-sm text-paper/75">
+                <li>
+                  <a
+                    href="mailto:hello@kansato.store"
+                    className="transition hover:text-paper"
+                  >
+                    hello@kansato.store
+                  </a>
+                </li>
+                <li className="text-paper/50">Secure checkout via Stripe</li>
+              </ul>
+            </div>
+          </div>
+
+          <div className="mt-12 flex flex-col gap-3 border-t border-paper/10 pt-6 text-[11px] uppercase tracking-[0.14em] text-paper/40 sm:flex-row sm:items-center sm:justify-between">
+            <p>© {new Date().getFullYear()} Kansato. All rights reserved.</p>
+            <p>Prices shown in USD.</p>
+          </div>
+        </div>
+      </footer>
 
       <p className="sr-only" aria-live="polite">
         {itemCount} {itemCount === 1 ? "item" : "items"} in bag

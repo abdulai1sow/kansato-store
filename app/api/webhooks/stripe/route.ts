@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
-import { createServiceRoleClient } from "@/lib/supabase/admin";
+import { getAdminDb } from "@/lib/firebase/admin";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -67,7 +67,6 @@ export async function POST(request: Request) {
     );
   }
 
-  // Must be the raw body. request.json() breaks signature verification.
   const payload = await request.text();
   const stripe = getStripe();
 
@@ -99,13 +98,19 @@ export async function POST(request: Request) {
     );
   }
 
-  // Delayed payment methods complete the session before funds settle.
-  // Do not mark those paid; handle checkout.session.async_payment_succeeded separately.
   if (session.payment_status !== "paid" || session.amount_total == null) {
     return NextResponse.json({ received: true });
   }
 
   try {
+    const db = getAdminDb();
+    if (!db) {
+      return NextResponse.json(
+        { error: "Firebase admin is not configured" },
+        { status: 500 },
+      );
+    }
+
     const lineItems = await listAllLineItems(stripe, session.id);
     const items = toFulfillmentItems(lineItems);
 
@@ -116,27 +121,28 @@ export async function POST(request: Request) {
       );
     }
 
-    const supabaseServiceRole = createServiceRoleClient();
-    const { error } = await supabaseServiceRole.rpc(
-      "fulfill_checkout_session",
-      {
-        p_user_id: userId,
-        p_stripe_session_id: session.id,
-        p_total_amount: session.amount_total,
-        p_items: items,
-      },
-    );
+    const batch = db.batch();
+    for (const item of items) {
+      const productQuery = await db
+        .collection("products")
+        .where("stripe_price_id", "==", item.stripe_price_id)
+        .limit(1)
+        .get();
 
-    if (error) {
-      console.error("Fulfillment failed", {
-        sessionId: session.id,
-        message: error.message,
+      if (productQuery.empty) continue;
+
+      const productDoc = productQuery.docs[0];
+      const data = productDoc.data() as { stock?: number };
+      const currentStock = Number(data.stock ?? 0);
+      const nextStock = Math.max(0, currentStock - item.quantity);
+
+      batch.update(productDoc.ref, {
+        stock: nextStock,
+        updated_at: new Date().toISOString(),
       });
-      return NextResponse.json(
-        { error: "Fulfillment failed" },
-        { status: 500 },
-      );
     }
+
+    await batch.commit();
   } catch (error) {
     console.error("Webhook processing failed", {
       sessionId: session.id,
