@@ -38,8 +38,8 @@ export function CartPanel() {
   async function onCheckout() {
     setError(null);
 
-    if (lines.some((line) => !line.product.stripe_price_id)) {
-      setError("Remove items that are not available for checkout.");
+    if (lines.some((line) => line.product.id.startsWith("fallback-"))) {
+      setError("Remove demo items that are not available for checkout.");
       return;
     }
 
@@ -48,7 +48,7 @@ export function CartPanel() {
     try {
       const result = await createCheckoutSession(
         lines.map((line) => ({
-          stripe_price_id: line.product.stripe_price_id as string,
+          productId: line.product.id,
           quantity: line.quantity,
         })),
         { pickupAtStore: true },
@@ -109,6 +109,16 @@ export function CartPanel() {
             Close
           </button>
         </header>
+
+        <div className="border-b border-mist bg-forest px-5 py-4">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-paper/60">
+            Pickup location
+          </p>
+          <p className="mt-2 font-display text-xl leading-tight text-paper">
+            5157 Old National Hwy
+          </p>
+          <p className="text-sm text-paper/75">College Park, GA 30349</p>
+        </div>
 
         <div className="flex-1 overflow-y-auto px-5 py-4">
           {lines.length === 0 ? (
@@ -191,6 +201,9 @@ export function CartPanel() {
             <p className="font-medium text-ink">Pickup at store only</p>
             <p className="mt-1 text-xs uppercase tracking-[0.12em] text-ink/45">
               All orders are collected in person
+            </p>
+            <p className="mt-2 text-sm text-ink/70">
+              5157 Old National Hwy, College Park, GA 30349
             </p>
           </div>
 

@@ -7,10 +7,9 @@ import { getAdminDb } from "@/lib/firebase/admin";
 
 const MAX_LINE_ITEMS = 100;
 const MAX_QUANTITY = 99;
-const PRICE_ID = /^price_[A-Za-z0-9]+$/;
 
 export type CheckoutLineItem = {
-  stripe_price_id: string;
+  productId: string;
   quantity: number;
 };
 
@@ -40,8 +39,8 @@ function normalizeLineItems(input: CheckoutLineItem[]) {
   for (const item of input) {
     if (
       !item ||
-      typeof item.stripe_price_id !== "string" ||
-      !PRICE_ID.test(item.stripe_price_id) ||
+      typeof item.productId !== "string" ||
+      !item.productId.trim() ||
       !Number.isInteger(item.quantity) ||
       item.quantity < 1 ||
       item.quantity > MAX_QUANTITY
@@ -49,24 +48,23 @@ function normalizeLineItems(input: CheckoutLineItem[]) {
       return null;
     }
 
-    merged.set(
-      item.stripe_price_id,
-      (merged.get(item.stripe_price_id) ?? 0) + item.quantity,
-    );
+    const productId = item.productId.trim();
+    merged.set(productId, (merged.get(productId) ?? 0) + item.quantity);
   }
 
   for (const quantity of merged.values()) {
     if (quantity > MAX_QUANTITY) return null;
   }
 
-  return [...merged.entries()].map(([stripe_price_id, quantity]) => ({
-    stripe_price_id,
+  return [...merged.entries()].map(([productId, quantity]) => ({
+    productId,
     quantity,
   }));
 }
 
-type CatalogPrice = {
-  stripe_price_id: string | null;
+type CatalogProduct = {
+  name: string;
+  price: number;
   stock: number;
 };
 
@@ -87,29 +85,50 @@ export async function createCheckoutSession(
     return { error: "Firebase admin is not configured." };
   }
 
-  const priceIds = items.map((item) => item.stripe_price_id);
-  const productsSnapshot = await db
-    .collection("products")
-    .where("stripe_price_id", "in", priceIds)
-    .get();
+  const productRefs = items.map((item) =>
+    db.collection("products").doc(item.productId),
+  );
+  const productSnapshots = await db.getAll(...productRefs);
+  const productsById = new Map<string, CatalogProduct>();
 
-  const products = productsSnapshot.docs.map((doc) => ({
-    ...(doc.data() as CatalogPrice),
-  })) as CatalogPrice[];
+  productSnapshots.forEach((snapshot) => {
+    if (!snapshot.exists) return;
+    const data = snapshot.data() as Partial<CatalogProduct>;
+    const name = typeof data.name === "string" ? data.name.trim() : "";
+    const price = Number(data.price);
+    const stock = Number(data.stock);
+    if (!name || !Number.isInteger(price) || price < 1 || stock < 0) return;
+    productsById.set(snapshot.id, { name, price, stock });
+  });
 
-  if (products.length !== priceIds.length) {
+  if (productsById.size !== items.length) {
     return { error: "One or more items are unavailable." };
   }
 
-  const stockByPrice = new Map(
-    products.map((product) => [product.stripe_price_id, product.stock]),
-  );
+  const stripeLineItems: Stripe.Checkout.SessionCreateParams.LineItem[] = [];
+  const fulfillmentItems: Array<{ productId: string; quantity: number }> = [];
 
   for (const item of items) {
-    const stock = stockByPrice.get(item.stripe_price_id) ?? 0;
-    if (item.quantity > stock) {
+    const product = productsById.get(item.productId)!;
+    if (item.quantity > product.stock) {
       return { error: "One or more items are out of stock." };
     }
+
+    stripeLineItems.push({
+      quantity: item.quantity,
+      price_data: {
+        currency: "usd",
+        unit_amount: product.price,
+        product_data: {
+          name: product.name,
+          metadata: { product_id: item.productId },
+        },
+      },
+    });
+    fulfillmentItems.push({
+      productId: item.productId,
+      quantity: item.quantity,
+    });
   }
 
   const headerStore = await headers();
@@ -121,10 +140,7 @@ export async function createCheckoutSession(
     mode: "payment",
     client_reference_id: session.uid,
     customer_email: session.email ?? undefined,
-    line_items: items.map((item) => ({
-      price: item.stripe_price_id,
-      quantity: item.quantity,
-    })),
+    line_items: stripeLineItems,
     metadata: {
       user_id: session.uid,
       pickup_at_store: options.pickupAtStore ? "true" : "false",
@@ -140,5 +156,13 @@ export async function createCheckoutSession(
   });
 
   if (!paymentSession.url) return { error: "Could not start checkout." };
+
+  await db.collection("checkout_sessions").doc(paymentSession.id).set({
+    user_id: session.uid,
+    fulfillment_items: fulfillmentItems,
+    status: "pending",
+    created_at: new Date().toISOString(),
+  });
+
   return { url: paymentSession.url };
 }

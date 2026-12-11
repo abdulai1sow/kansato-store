@@ -9,6 +9,13 @@ export type FirebaseUserSession = {
   firstName: string | null;
 };
 
+function getConfiguredAdminEmails(): string[] {
+  return (process.env.ADMIN_EMAIL ?? "")
+    .split(",")
+    .map((email) => email.trim().toLowerCase())
+    .filter(Boolean);
+}
+
 function decodeSessionCookie(rawValue: string | undefined) {
   if (!rawValue) return null;
 
@@ -29,6 +36,7 @@ export async function getCurrentSession(): Promise<FirebaseUserSession> {
   const session = decodeSessionCookie(
     cookieStore.get("kansato_session")?.value,
   );
+  const adminEmails = getConfiguredAdminEmails();
 
   if (!session?.uid) {
     return { uid: null, email: null, isAdmin: false, firstName: null };
@@ -36,12 +44,13 @@ export async function getCurrentSession(): Promise<FirebaseUserSession> {
 
   const auth = getAdminAuth();
   const db = getAdminDb();
+  const sessionEmail = session.email?.toLowerCase() ?? "";
 
   if (!auth || !db) {
     return {
       uid: session.uid,
       email: session.email,
-      isAdmin: false,
+      isAdmin: adminEmails.includes(sessionEmail),
       firstName: null,
     };
   }
@@ -56,7 +65,9 @@ export async function getCurrentSession(): Promise<FirebaseUserSession> {
       typeof profile?.fullName === "string" ? profile.fullName : null;
     const fullName = authDisplayName ?? profileFullName ?? null;
     const firstName = fullName?.trim().split(/\s+/)[0] ?? null;
-    const isAdmin = Boolean(profile?.isAdmin);
+    const isAdmin =
+      Boolean(profile?.isAdmin) ||
+      (user.email ? adminEmails.includes(user.email.toLowerCase()) : false);
 
     return {
       uid: user.uid,
@@ -68,7 +79,7 @@ export async function getCurrentSession(): Promise<FirebaseUserSession> {
     return {
       uid: session.uid,
       email: session.email,
-      isAdmin: false,
+      isAdmin: adminEmails.includes(sessionEmail),
       firstName: null,
     };
   }

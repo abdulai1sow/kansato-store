@@ -13,6 +13,41 @@ import type { Product } from "@/lib/types";
 
 const CART_STORAGE_KEY = "kansato_cart";
 
+function normalizeCartLines(input: unknown): CartLine[] {
+  if (!Array.isArray(input)) return [];
+
+  return input.flatMap((entry) => {
+    if (!entry || typeof entry !== "object") return [];
+
+    const candidate = entry as Partial<{
+      product: Partial<Product> & { id?: string };
+      quantity?: number;
+    }>;
+
+    const product = candidate.product;
+    if (!product || typeof product !== "object") return [];
+    if (typeof product.id !== "string" || !product.id.trim()) return [];
+    if (typeof product.name !== "string") return [];
+    if (typeof product.price !== "number" || Number.isNaN(product.price))
+      return [];
+    if (typeof product.stock !== "number" || Number.isNaN(product.stock))
+      return [];
+    const quantity = Number(candidate.quantity);
+    if (!Number.isFinite(quantity) || quantity <= 0) return [];
+
+    return [
+      {
+        product: {
+          ...product,
+          price: Number(product.price),
+          stock: Number(product.stock),
+        } as Product,
+        quantity: Math.max(1, Math.floor(quantity)),
+      },
+    ];
+  });
+}
+
 export type CartLine = {
   product: Product;
   quantity: number;
@@ -33,27 +68,33 @@ type CartContextValue = {
 const CartContext = createContext<CartContextValue | null>(null);
 
 export function CartProvider({ children }: { children: ReactNode }) {
-  const [lines, setLines] = useState<CartLine[]>(() => {
-    if (typeof window === "undefined") return [];
-
-    try {
-      const raw = window.localStorage.getItem(CART_STORAGE_KEY);
-      if (!raw) return [];
-      const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? parsed : [];
-    } catch {
-      return [];
-    }
-  });
+  const [lines, setLines] = useState<CartLine[]>([]);
+  const [isReady, setIsReady] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
 
   useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    try {
+      const raw = window.localStorage.getItem(CART_STORAGE_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      setLines(normalizeCartLines(parsed));
+    } catch {
+      setLines([]);
+    } finally {
+      setIsReady(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!isReady || typeof window === "undefined") return;
+
     try {
       window.localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(lines));
     } catch {
       // ignore storage quota issues
     }
-  }, [lines]);
+  }, [isReady, lines]);
 
   const openCart = useCallback(() => setIsOpen(true), []);
   const closeCart = useCallback(() => setIsOpen(false), []);
@@ -95,9 +136,16 @@ export function CartProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  const itemCount = lines.reduce((sum, line) => sum + line.quantity, 0);
+  const itemCount = lines.reduce(
+    (sum, line) => sum + (Number.isFinite(line.quantity) ? line.quantity : 0),
+    0,
+  );
   const subtotal = lines.reduce(
-    (sum, line) => sum + line.product.price * line.quantity,
+    (sum, line) =>
+      sum +
+      (Number.isFinite(line.product.price)
+        ? line.product.price * line.quantity
+        : 0),
     0,
   );
 

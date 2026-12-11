@@ -107,7 +107,11 @@ export async function signUpWithEmailAndPassword(input: {
   }
 
   await createUserProfile(credential.user.uid, input);
-  writeSessionCookie(credential.user.uid, credential.user.email ?? input.email);
+
+  // Firebase signs the new user in immediately, but this app wants a clear
+  // sign-up confirmation before the user signs in manually.
+  await firebaseSignOut(auth);
+  document.cookie = "kansato_session=; path=/; max-age=0; SameSite=Lax";
 
   return credential.user;
 }

@@ -41,10 +41,37 @@ export function AdminProductManager({
   const [description, setDescription] = useState("");
   const [imageUrl, setImageUrl] = useState("");
   const [stripePriceId, setStripePriceId] = useState("");
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
 
   function showToast(msg: string) {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 3000);
+  }
+
+  function handleImageFileChange(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      setFormError("Please choose an image file.");
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = typeof reader.result === "string" ? reader.result : "";
+      if (!result) {
+        setFormError("Image preview could not be loaded.");
+        return;
+      }
+
+      setImageUrl(result);
+      setImagePreview(result);
+      setFormError(null);
+    };
+
+    reader.readAsDataURL(file);
+    event.target.value = "";
   }
 
   function openCreateModal() {
@@ -56,6 +83,7 @@ export function AdminProductManager({
     setStock("10");
     setDescription("");
     setImageUrl("");
+    setImagePreview(null);
     setStripePriceId("");
     setFormError(null);
     setIsCreateOpen(true);
@@ -75,6 +103,7 @@ export function AdminProductManager({
     setStock(prod.stock.toString());
     setDescription(prod.description || "");
     setImageUrl(prod.image_url || "");
+    setImagePreview(prod.image_url || null);
     setStripePriceId(prod.stripe_price_id || "");
     setFormError(null);
     setIsCreateOpen(true);
@@ -626,19 +655,35 @@ export function AdminProductManager({
 
               <div>
                 <label className="block text-xs font-semibold uppercase tracking-wider text-ink/60">
-                  Image URL
+                  Image
                 </label>
-                <input
-                  type="url"
-                  placeholder="https://images.unsplash.com/..."
-                  value={imageUrl}
-                  onChange={(e) => setImageUrl(e.target.value)}
-                  className="mt-1 h-11 w-full rounded-2xl bg-white px-4 text-sm text-ink ring-1 ring-ink/10 outline-none focus:ring-2 focus:ring-forest"
-                />
-                {imageUrl && (
+
+                <div className="mt-2 space-y-3">
+                  <label className="flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-dashed border-ink/15 bg-white px-4 py-3 text-sm text-ink/65 transition hover:border-forest hover:text-ink">
+                    <span className="font-medium">
+                      Choose image from computer
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handleImageFileChange}
+                      className="hidden"
+                    />
+                  </label>
+
+                  <input
+                    type="url"
+                    placeholder="Or paste an image URL here"
+                    value={imageUrl}
+                    onChange={(e) => setImageUrl(e.target.value)}
+                    className="h-11 w-full rounded-2xl bg-white px-4 text-sm text-ink ring-1 ring-ink/10 outline-none focus:ring-2 focus:ring-forest"
+                  />
+                </div>
+
+                {imagePreview && (
                   <div className="mt-2 flex items-center gap-3">
                     <img
-                      src={imageUrl}
+                      src={imagePreview}
                       alt="Preview"
                       className="h-16 w-16 rounded-xl object-cover ring-1 ring-ink/10"
                       onError={(e) => (e.currentTarget.style.display = "none")}

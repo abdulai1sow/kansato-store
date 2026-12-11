@@ -7,6 +7,7 @@ export const CATEGORIES = [
   "Produce",
   "Bakery",
   "Grocery",
+  "Cook ideas",
 ] as const;
 
 const CATEGORY_BY_NAME: Record<string, (typeof CATEGORIES)[number]> = {
@@ -25,6 +26,8 @@ const CATEGORY_BY_NAME: Record<string, (typeof CATEGORIES)[number]> = {
   Milk: "Grocery",
   Eggs: "Grocery",
   Rice: "Grocery",
+  "Meal prep bundle": "Cook ideas",
+  "Dinner starter kit": "Cook ideas",
 };
 
 type ProductRow = Omit<Product, "category"> & { category?: string | null };

@@ -44,6 +44,7 @@ function StorefrontView({
 }) {
   const { itemCount, openCart } = useCart();
   const [category, setCategory] = useState<string>("All");
+  const [addressOpen, setAddressOpen] = useState(false);
 
   const categories = useMemo(() => {
     const present = new Set(products.map((product) => product.category));
@@ -67,30 +68,94 @@ function StorefrontView({
   return (
     <>
       <header className="sticky top-0 z-30 border-b border-mist/70 bg-paper/85 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5">
-          <a
-            href="/"
-            className="font-display text-2xl tracking-tight text-forest-dark transition hover:text-forest"
-          >
-            Kansato
-          </a>
-          <div className="flex items-center gap-3">
-            <AuthStatus email={userEmail} isAdmin={isAdmin} />
-            <button
-              type="button"
-              onClick={openCart}
-              className="relative inline-flex h-10 items-center gap-2 rounded-full bg-ink px-4 text-[11px] font-semibold uppercase tracking-[0.16em] text-paper transition hover:bg-forest-dark"
+        <div className="mx-auto max-w-6xl px-5">
+          <div className="flex h-16 items-center justify-between gap-3">
+            <a
+              href="/"
+              className="font-display text-2xl tracking-tight text-forest-dark transition hover:text-forest"
             >
-              Bag
-              {itemCount > 0 && (
-                <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-coral px-1.5 text-[10px] tabular-nums text-paper">
-                  {itemCount}
-                </span>
-              )}
-            </button>
+              Kansato
+            </a>
+
+            <div className="hidden flex-1 items-center justify-center text-center md:flex">
+              <button
+                type="button"
+                onClick={() => setAddressOpen(true)}
+                className="rounded-full border border-ink/10 bg-white/60 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-ink/70 transition hover:border-ink/20 hover:text-ink"
+              >
+                Pickup: 5157 Old National Hwy
+              </button>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <AuthStatus email={userEmail} isAdmin={isAdmin} />
+              <button
+                type="button"
+                onClick={openCart}
+                className="relative inline-flex h-10 items-center gap-2 rounded-full bg-ink px-4 text-[11px] font-semibold uppercase tracking-[0.16em] text-paper transition hover:bg-forest-dark"
+              >
+                Bag
+                {itemCount > 0 && (
+                  <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-coral px-1.5 text-[10px] tabular-nums text-paper">
+                    {itemCount}
+                  </span>
+                )}
+              </button>
+            </div>
           </div>
         </div>
       </header>
+
+      {addressOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4"
+          onClick={() => setAddressOpen(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="pickup-address-title"
+            className="w-full max-w-md rounded-3xl bg-paper p-6 shadow-2xl ring-1 ring-ink/10"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-forest">
+                  Pickup location
+                </p>
+                <h3
+                  id="pickup-address-title"
+                  className="mt-2 font-display text-2xl tracking-tight text-ink"
+                >
+                  Kansato
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAddressOpen(false)}
+                className="rounded-full bg-mist px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-ink/60 hover:text-ink"
+              >
+                Close
+              </button>
+            </div>
+
+            <div className="mt-5 space-y-3 text-sm text-ink/75">
+              <p>
+                <span className="font-semibold text-ink">Address:</span> 5157
+                Old National Hwy, College Park, GA 30349
+              </p>
+              <p>
+                <span className="font-semibold text-ink">Hours:</span> Mon-Sat
+                9:00 AM - 7:00 PM
+              </p>
+              <p>
+                <span className="font-semibold text-ink">Phone:</span> (404)
+                555-0147
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
 
       <section className="relative overflow-hidden bg-forest">
         <div
@@ -243,6 +308,16 @@ function StorefrontView({
                   </a>
                 </li>
                 <li className="text-paper/50">Secure checkout via Stripe</li>
+              </ul>
+            </div>
+
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-paper/45">
+                Visit us
+              </p>
+              <ul className="mt-4 space-y-2 text-sm text-paper/75">
+                <li>5157 Old National Hwy</li>
+                <li>College Park, GA 30349</li>
               </ul>
             </div>
           </div>

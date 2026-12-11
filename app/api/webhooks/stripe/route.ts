@@ -5,8 +5,7 @@ import { getAdminDb } from "@/lib/firebase/admin";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const USER_ID =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const USER_ID = /^[A-Za-z0-9_-]{1,128}$/;
 
 type FulfillmentItem = {
   stripe_price_id: string;
@@ -111,38 +110,113 @@ export async function POST(request: Request) {
       );
     }
 
-    const lineItems = await listAllLineItems(stripe, session.id);
-    const items = toFulfillmentItems(lineItems);
+    let fulfillmentItems: Array<{ productId: string; quantity: number }> = [];
+    const checkoutSnapshot = await db
+      .collection("checkout_sessions")
+      .doc(session.id)
+      .get();
 
-    if (items.length === 0) {
+    if (checkoutSnapshot.exists) {
+      const checkoutData = checkoutSnapshot.data();
+      const savedItems = checkoutData?.fulfillment_items;
+      if (
+        Array.isArray(savedItems) &&
+        savedItems.every(
+          (item) =>
+            typeof item?.productId === "string" &&
+            Number.isInteger(item?.quantity) &&
+            item.quantity > 0 &&
+            item.quantity <= 99,
+        )
+      ) {
+        fulfillmentItems = savedItems;
+      }
+    }
+
+    if (fulfillmentItems.length === 0) {
+      try {
+        const parsed = JSON.parse(session.metadata?.fulfillment_items ?? "[]");
+        if (
+          Array.isArray(parsed) &&
+          parsed.every(
+            (item) =>
+              typeof item?.productId === "string" &&
+              Number.isInteger(item?.quantity) &&
+              item.quantity > 0 &&
+              item.quantity <= 99,
+          )
+        ) {
+          fulfillmentItems = parsed;
+        }
+      } catch {
+        return NextResponse.json(
+          { error: "Invalid fulfillment data" },
+          { status: 400 },
+        );
+      }
+    }
+
+    if (fulfillmentItems.length === 0) {
+      const lineItems = await listAllLineItems(stripe, session.id);
+      const legacyItems = toFulfillmentItems(lineItems);
+
+      const legacyDocs = await Promise.all(
+        legacyItems.map(async (item) => {
+          const query = await db
+            .collection("products")
+            .where("stripe_price_id", "==", item.stripe_price_id)
+            .limit(1)
+            .get();
+          return query.empty
+            ? null
+            : { productId: query.docs[0].id, quantity: item.quantity };
+        }),
+      );
+      fulfillmentItems = legacyDocs.filter(
+        (item): item is { productId: string; quantity: number } =>
+          item !== null,
+      );
+    }
+
+    if (fulfillmentItems.length === 0) {
       return NextResponse.json(
-        { error: "Checkout session has no line items" },
+        { error: "Checkout session has no valid products" },
         { status: 400 },
       );
     }
 
-    const batch = db.batch();
-    for (const item of items) {
-      const productQuery = await db
-        .collection("products")
-        .where("stripe_price_id", "==", item.stripe_price_id)
-        .limit(1)
-        .get();
+    await db.runTransaction(async (transaction) => {
+      const checkoutRef = db.collection("checkout_sessions").doc(session.id);
+      const checkoutRecord = await transaction.get(checkoutRef);
+      if (checkoutRecord.data()?.status === "completed") return;
 
-      if (productQuery.empty) continue;
+      const productReads = [];
+      for (const item of fulfillmentItems) {
+        const ref = db.collection("products").doc(item.productId);
+        productReads.push({ item, ref, snapshot: await transaction.get(ref) });
+      }
 
-      const productDoc = productQuery.docs[0];
-      const data = productDoc.data() as { stock?: number };
-      const currentStock = Number(data.stock ?? 0);
-      const nextStock = Math.max(0, currentStock - item.quantity);
+      for (const { item, ref, snapshot } of productReads) {
+        if (!snapshot.exists) continue;
+        const data = snapshot.data() as { stock?: number };
+        const currentStock = Number(data.stock ?? 0);
+        transaction.update(ref, {
+          stock: Math.max(0, currentStock - item.quantity),
+          updated_at: new Date().toISOString(),
+        });
+      }
 
-      batch.update(productDoc.ref, {
-        stock: nextStock,
-        updated_at: new Date().toISOString(),
-      });
-    }
-
-    await batch.commit();
+      transaction.set(
+        checkoutRef,
+        {
+          user_id: userId,
+          fulfillment_items: fulfillmentItems,
+          status: "completed",
+          completed_at: new Date().toISOString(),
+        },
+        { merge: true },
+      );
+    });
   } catch (error) {
     console.error("Webhook processing failed", {
       sessionId: session.id,
