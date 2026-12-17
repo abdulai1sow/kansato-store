@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { createCheckoutSession } from "@/app/checkout/actions";
 import { useCart } from "@/components/cart-provider";
 import { formatPrice } from "@/lib/format-price";
+import { isWeightedMeat } from "@/lib/categories";
 
 export function CartPanel() {
   const {
@@ -151,20 +152,26 @@ export function CartPanel() {
                           type="button"
                           aria-label={`Decrease ${line.product.name} quantity`}
                           onClick={() =>
-                            setQuantity(line.product.id, line.quantity - 1)
+                            setQuantity(
+                              line.product.id,
+                              line.quantity - (isWeightedMeat(line.product) ? 0.5 : 1),
+                            )
                           }
                           className="h-8 w-8 text-ink/70 hover:bg-mist hover:text-ink"
                         >
                           −
                         </button>
-                        <span className="w-6 text-center text-sm tabular-nums">
-                          {line.quantity}
+                        <span className="w-12 text-center text-sm tabular-nums">
+                          {line.quantity}{isWeightedMeat(line.product) ? " lb" : ""}
                         </span>
                         <button
                           type="button"
                           aria-label={`Increase ${line.product.name} quantity`}
                           onClick={() =>
-                            setQuantity(line.product.id, line.quantity + 1)
+                            setQuantity(
+                              line.product.id,
+                              line.quantity + (isWeightedMeat(line.product) ? 0.5 : 1),
+                            )
                           }
                           disabled={line.quantity >= line.product.stock}
                           className="h-8 w-8 text-ink/70 hover:bg-mist hover:text-ink disabled:text-ink/25 disabled:hover:bg-transparent"

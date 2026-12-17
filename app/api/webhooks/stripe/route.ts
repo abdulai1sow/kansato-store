@@ -110,7 +110,12 @@ export async function POST(request: Request) {
       );
     }
 
-    let fulfillmentItems: Array<{ productId: string; quantity: number }> = [];
+    let fulfillmentItems: Array<{
+      productId: string;
+      name?: string;
+      quantity: number;
+      unitPrice?: number;
+    }> = [];
     const checkoutSnapshot = await db
       .collection("checkout_sessions")
       .doc(session.id)
@@ -124,8 +129,8 @@ export async function POST(request: Request) {
         savedItems.every(
           (item) =>
             typeof item?.productId === "string" &&
-            Number.isInteger(item?.quantity) &&
-            item.quantity > 0 &&
+            Number.isFinite(item?.quantity) &&
+            item.quantity >= 0.5 &&
             item.quantity <= 99,
         )
       ) {
@@ -141,8 +146,8 @@ export async function POST(request: Request) {
           parsed.every(
             (item) =>
               typeof item?.productId === "string" &&
-              Number.isInteger(item?.quantity) &&
-              item.quantity > 0 &&
+              Number.isFinite(item?.quantity) &&
+              item.quantity >= 0.5 &&
               item.quantity <= 99,
           )
         ) {
@@ -196,26 +201,49 @@ export async function POST(request: Request) {
         productReads.push({ item, ref, snapshot: await transaction.get(ref) });
       }
 
+      const orderItems = [];
       for (const { item, ref, snapshot } of productReads) {
         if (!snapshot.exists) continue;
-        const data = snapshot.data() as { stock?: number };
+        const data = snapshot.data() as {
+          name?: string;
+          price?: number;
+          stock?: number;
+        };
         const currentStock = Number(data.stock ?? 0);
+        orderItems.push({
+          productId: item.productId,
+          name: item.name || String(data.name ?? "Product"),
+          quantity: item.quantity,
+          unitPrice: Number(item.unitPrice ?? data.price ?? 0),
+        });
         transaction.update(ref, {
           stock: Math.max(0, currentStock - item.quantity),
           updated_at: new Date().toISOString(),
         });
       }
 
+      const completedAt = new Date().toISOString();
       transaction.set(
         checkoutRef,
         {
           user_id: userId,
           fulfillment_items: fulfillmentItems,
           status: "completed",
-          completed_at: new Date().toISOString(),
+          completed_at: completedAt,
         },
         { merge: true },
       );
+      transaction.set(db.collection("orders").doc(session.id), {
+        user_id: userId,
+        email: session.customer_details?.email ?? session.customer_email ?? "",
+        items: orderItems,
+        total: session.amount_total,
+        status: "preparing",
+        created_at: completedAt,
+        updated_at: completedAt,
+        ready_at: null,
+        picked_up_at: null,
+      });
     });
   } catch (error) {
     console.error("Webhook processing failed", {

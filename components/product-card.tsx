@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useCart } from "@/components/cart-provider";
 import { formatPrice } from "@/lib/format-price";
+import { isWeightedMeat } from "@/lib/categories";
 import type { Product } from "@/lib/types";
 
 const INGREDIENT_IMAGES: Record<string, string> = {
@@ -34,7 +35,9 @@ export function ProductCard({ product }: { product: Product }) {
   const { addItem } = useCart();
   const [added, setAdded] = useState(false);
   const [ingredientModalOpen, setIngredientModalOpen] = useState(false);
+  const [pounds, setPounds] = useState(1);
   const soldOut = product.stock < 1;
+  const weightedMeat = isWeightedMeat(product);
   const purchasable = !product.id.startsWith("fallback-") && !soldOut;
 
   const ingredients =
@@ -72,7 +75,7 @@ export function ProductCard({ product }: { product: Product }) {
         addItem(buildIngredientProduct(ingredient)),
       );
     } else {
-      addItem(product);
+      addItem(product, weightedMeat ? pounds : 1);
     }
 
     setAdded(true);
@@ -104,7 +107,9 @@ export function ProductCard({ product }: { product: Product }) {
           )}
 
           <span className="absolute left-3 top-3 rounded-full bg-forest px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-paper shadow-sm">
-            {product.category}
+            {product.category === "Meats" && product.subcategory
+              ? `Meats · ${product.subcategory}`
+              : product.category}
           </span>
 
           {soldOut && (
@@ -144,6 +149,33 @@ export function ProductCard({ product }: { product: Product }) {
           </div>
         ) : (
           <div className="mt-2 min-h-[48px] px-1" />
+        )}
+
+        {weightedMeat && (
+          <label className="mx-1 mt-3 block text-xs font-semibold uppercase tracking-wider text-ink/55">
+            How many pounds?
+            <div className="mt-2 flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setPounds((value) => Math.max(0.5, value - 0.5))}
+                disabled={pounds <= 0.5}
+                className="h-10 w-10 rounded-full bg-white text-lg text-ink/70 ring-1 ring-ink/10 disabled:opacity-35"
+              >
+                −
+              </button>
+              <span className="flex h-10 min-w-20 items-center justify-center rounded-full bg-white text-sm tabular-nums text-ink ring-1 ring-ink/10">
+                {pounds} lb{pounds === 1 ? "" : "s"}
+              </span>
+              <button
+                type="button"
+                onClick={() => setPounds((value) => Math.min(product.stock, value + 0.5))}
+                disabled={pounds >= product.stock}
+                className="h-10 w-10 rounded-full bg-white text-lg text-ink/70 ring-1 ring-ink/10 disabled:opacity-35"
+              >
+                +
+              </button>
+            </div>
+          </label>
         )}
 
         <button

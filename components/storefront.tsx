@@ -5,7 +5,7 @@ import { AuthStatus } from "@/components/auth-status";
 import { CartPanel } from "@/components/cart-panel";
 import { CartProvider, useCart } from "@/components/cart-provider";
 import { ProductCard } from "@/components/product-card";
-import { CATEGORIES } from "@/lib/categories";
+import { CATEGORIES, MEAT_SUBCATEGORIES } from "@/lib/categories";
 import type { Product } from "@/lib/types";
 
 export function Storefront({
@@ -44,6 +44,7 @@ function StorefrontView({
 }) {
   const { itemCount, openCart } = useCart();
   const [category, setCategory] = useState<string>("All");
+  const [subcategory, setSubcategory] = useState<string>("All");
   const [addressOpen, setAddressOpen] = useState(false);
 
   const categories = useMemo(() => {
@@ -51,8 +52,26 @@ function StorefrontView({
     return CATEGORIES.filter((name) => present.has(name));
   }, [products]);
 
+  const meatSubcategories = useMemo(() => {
+    const present = new Set(
+      products
+        .filter((product) => product.category === "Meats" && product.subcategory)
+        .map((product) => product.subcategory as string),
+    );
+    return [
+      ...MEAT_SUBCATEGORIES.filter((name) => present.has(name)),
+      ...Array.from(present).filter(
+        (name) => !MEAT_SUBCATEGORIES.includes(name as (typeof MEAT_SUBCATEGORIES)[number]),
+      ),
+    ];
+  }, [products]);
+
   const visible = products.filter(
-    (product) => category === "All" || product.category === category,
+    (product) =>
+      (category === "All" || product.category === category) &&
+      (category !== "Meats" ||
+        subcategory === "All" ||
+        product.subcategory === subcategory),
   );
 
   const sections =
@@ -184,7 +203,10 @@ function StorefrontView({
               <button
                 key={name}
                 type="button"
-                onClick={() => setCategory(name)}
+                onClick={() => {
+                  setCategory(name);
+                  setSubcategory("All");
+                }}
                 aria-pressed={selected}
                 className={`h-10 rounded-full px-5 text-[11px] font-semibold uppercase tracking-[0.16em] transition ${
                   selected
@@ -197,6 +219,32 @@ function StorefrontView({
             );
           })}
         </div>
+
+        {category === "Meats" && meatSubcategories.length > 0 && (
+          <div className="mb-8 flex flex-wrap items-center gap-2 rounded-2xl bg-white/55 p-3 ring-1 ring-ink/5">
+            <span className="px-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-ink/45">
+              Meat type
+            </span>
+            {["All", ...meatSubcategories].map((name) => {
+              const selected = subcategory === name;
+              return (
+                <button
+                  key={name}
+                  type="button"
+                  onClick={() => setSubcategory(name)}
+                  aria-pressed={selected}
+                  className={`h-8 rounded-full px-3 text-[10px] font-semibold uppercase tracking-[0.14em] transition ${
+                    selected
+                      ? "bg-forest text-paper"
+                      : "bg-paper text-ink/55 ring-1 ring-ink/10 hover:text-ink"
+                  }`}
+                >
+                  {name}
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         {products.length === 0 ? (
           <p className="text-sm text-ink/55">Nothing is listed yet.</p>
@@ -260,6 +308,7 @@ function StorefrontView({
                       type="button"
                       onClick={() => {
                         setCategory(name);
+                        setSubcategory("All");
                         window.scrollTo({ top: 0, behavior: "smooth" });
                       }}
                       className="text-left transition hover:text-paper"
@@ -277,8 +326,11 @@ function StorefrontView({
               </p>
               <ul className="mt-4 space-y-2 text-sm text-paper/75">
                 <li>
-                  <a href="/login" className="transition hover:text-paper">
-                    {userEmail ? "Manage account" : "Sign in"}
+                  <a
+                    href={userEmail ? "/account/orders" : "/login"}
+                    className="transition hover:text-paper"
+                  >
+                    {userEmail ? "Orders & account" : "Sign in"}
                   </a>
                 </li>
                 {isAdmin && (

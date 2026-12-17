@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { formatPrice } from "@/lib/format-price";
-import { CATEGORIES } from "@/lib/categories";
+import { CATEGORIES, MEAT_SUBCATEGORIES } from "@/lib/categories";
 import type { Product } from "@/lib/types";
 import {
   createProductAction,
@@ -36,6 +36,7 @@ export function AdminProductManager({
   const [name, setName] = useState("");
   const [category, setCategory] = useState<string>("Home");
   const [customCategory, setCustomCategory] = useState("");
+  const [subcategory, setSubcategory] = useState<string>("Beef");
   const [priceInDollars, setPriceInDollars] = useState("");
   const [stock, setStock] = useState("10");
   const [description, setDescription] = useState("");
@@ -79,6 +80,7 @@ export function AdminProductManager({
     setName("");
     setCategory("Home");
     setCustomCategory("");
+    setSubcategory("Beef");
     setPriceInDollars("");
     setStock("10");
     setDescription("");
@@ -100,6 +102,7 @@ export function AdminProductManager({
       setCustomCategory(prod.category);
     }
     setPriceInDollars((prod.price / 100).toFixed(2));
+    setSubcategory(prod.subcategory || "Beef");
     setStock(prod.stock.toString());
     setDescription(prod.description || "");
     setImageUrl(prod.image_url || "");
@@ -125,6 +128,7 @@ export function AdminProductManager({
     const payload: AdminProductInput = {
       name: name.trim(),
       category: resolvedCategory,
+      subcategory: resolvedCategory === "Meats" ? subcategory : null,
       priceInDollars: parsedPrice,
       stock: parseInt(stock, 10) || 0,
       description: description.trim() || null,
@@ -244,6 +248,12 @@ export function AdminProductManager({
               className="inline-flex h-9 items-center rounded-full bg-white/80 px-4 text-xs font-semibold uppercase tracking-wider text-ink/80 ring-1 ring-ink/10 transition hover:bg-white hover:text-ink hover:ring-ink/20"
             >
               ← View Store
+            </a>
+            <a
+              href="/admin/orders"
+              className="inline-flex h-9 items-center rounded-full bg-coral px-4 text-xs font-semibold uppercase tracking-wider text-paper transition hover:bg-coral-dark"
+            >
+              Manage Orders
             </a>
           </div>
         </div>
@@ -604,6 +614,26 @@ export function AdminProductManager({
                   </div>
                 )}
               </div>
+
+              {category === "Meats" && (
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-ink/60">
+                    Meat Subcategory *
+                  </label>
+                  <select
+                    required
+                    value={subcategory}
+                    onChange={(e) => setSubcategory(e.target.value)}
+                    className="mt-1 h-11 w-full rounded-2xl bg-white px-3.5 text-sm text-ink ring-1 ring-ink/10 outline-none focus:ring-2 focus:ring-forest"
+                  >
+                    {MEAT_SUBCATEGORIES.map((name) => (
+                      <option key={name} value={name}>
+                        {name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
               {category === "Custom" && (
                 <div>

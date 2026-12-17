@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import type { Product } from "@/lib/types";
+import { isWeightedMeat } from "@/lib/categories";
 
 const CART_STORAGE_KEY = "kansato_cart";
 
@@ -42,7 +43,9 @@ function normalizeCartLines(input: unknown): CartLine[] {
           price: Number(product.price),
           stock: Number(product.stock),
         } as Product,
-        quantity: Math.max(1, Math.floor(quantity)),
+        quantity: isWeightedMeat(product as Product)
+          ? Math.max(0.5, Math.round(quantity * 2) / 2)
+          : Math.max(1, Math.floor(quantity)),
       },
     ];
   });
@@ -60,7 +63,7 @@ type CartContextValue = {
   subtotal: number;
   openCart: () => void;
   closeCart: () => void;
-  addItem: (product: Product) => void;
+  addItem: (product: Product, quantity?: number) => void;
   removeItem: (productId: string) => void;
   setQuantity: (productId: string, quantity: number) => void;
 };
@@ -99,17 +102,27 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const openCart = useCallback(() => setIsOpen(true), []);
   const closeCart = useCallback(() => setIsOpen(false), []);
 
-  const addItem = useCallback((product: Product) => {
+  const addItem = useCallback((product: Product, quantity = 1) => {
     if (product.stock < 1) return;
+    const normalizedQuantity = isWeightedMeat(product)
+      ? Math.max(0.5, Math.round(quantity * 2) / 2)
+      : 1;
 
     setLines((current) => {
       const existing = current.find((line) => line.product.id === product.id);
-      if (!existing) return [...current, { product, quantity: 1 }];
+      if (!existing)
+        return [
+          ...current,
+          { product, quantity: Math.min(normalizedQuantity, product.stock) },
+        ];
       if (existing.quantity >= product.stock) return current;
 
       return current.map((line) =>
         line.product.id === product.id
-          ? { ...line, quantity: line.quantity + 1 }
+          ? {
+              ...line,
+              quantity: Math.min(existing.quantity + normalizedQuantity, product.stock),
+            }
           : line,
       );
     });
@@ -131,7 +144,14 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
       const next = Math.min(quantity, line.product.stock);
       return current.map((entry) =>
-        entry.product.id === productId ? { ...entry, quantity: next } : entry,
+        entry.product.id === productId
+          ? {
+              ...entry,
+              quantity: isWeightedMeat(entry.product)
+                ? Math.max(0.5, Math.round(next * 2) / 2)
+                : Math.max(1, Math.floor(next)),
+            }
+          : entry,
       );
     });
   }, []);

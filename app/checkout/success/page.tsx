@@ -18,12 +18,18 @@ export default async function CheckoutSuccessPage({
           Thank you for your order
         </h1>
         <p className="mt-4 text-sm leading-6 text-ink/65">
-          Your order is scheduled for pickup at 5157 Old National Hwy,
-          College Park, GA 30349.
+          Your order is scheduled for pickup at 5157 Old National Hwy, College
+          Park, GA 30349.
         </p>
         <Link
-          href="/"
+          href="/account/orders"
           className="mt-7 inline-flex h-11 items-center justify-center rounded-full bg-forest px-6 text-xs font-semibold uppercase tracking-wider text-paper transition hover:bg-forest-dark"
+        >
+          Track my order
+        </Link>
+        <Link
+          href="/"
+          className="ml-2 mt-3 inline-flex h-11 items-center justify-center rounded-full bg-white px-6 text-xs font-semibold uppercase tracking-wider text-ink/70 ring-1 ring-ink/10 transition hover:text-ink sm:mt-7"
         >
           Back to the store
         </Link>

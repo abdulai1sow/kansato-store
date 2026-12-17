@@ -9,6 +9,7 @@ export type AdminProductInput = {
   name: string;
   description?: string | null;
   category: string;
+  subcategory?: string | null;
   priceInDollars: number;
   stock: number;
   image_url?: string | null;
@@ -42,6 +43,7 @@ export async function createProductAction(input: AdminProductInput) {
 
   const stock = Math.max(0, Math.floor(Number(input.stock) || 0));
   const category = input.category.trim() || "Home";
+  const subcategory = category === "Meats" ? input.subcategory?.trim() || null : null;
   let stripePriceId = input.stripe_price_id?.trim() || null;
 
   // Auto-generate Stripe product & price if not provided and Stripe is configured
@@ -52,7 +54,7 @@ export async function createProductAction(input: AdminProductInput) {
         name,
         description: input.description?.trim() || undefined,
         images: input.image_url?.trim() ? [input.image_url.trim()] : undefined,
-        metadata: { category },
+        metadata: { category, subcategory: subcategory ?? "" },
       });
       const price = await stripe.prices.create({
         product: stripeProduct.id,
@@ -75,6 +77,7 @@ export async function createProductAction(input: AdminProductInput) {
     name,
     description: input.description?.trim() || null,
     category,
+    subcategory,
     price: priceCents,
     stock,
     image_url: input.image_url?.trim() || null,
@@ -103,6 +106,8 @@ export async function updateProductAction(
   if (input.description !== undefined)
     updates.description = input.description?.trim() || null;
   if (input.category !== undefined) updates.category = input.category.trim();
+  if (input.subcategory !== undefined)
+    updates.subcategory = input.subcategory?.trim() || null;
   if (input.image_url !== undefined)
     updates.image_url = input.image_url?.trim() || null;
   if (input.stripe_price_id !== undefined)
@@ -143,5 +148,33 @@ export async function deleteProductAction(id: string) {
 
   revalidatePath("/");
   revalidatePath("/admin");
+  return { success: true };
+}
+
+export async function updateOrderStatusAction(
+  id: string,
+  status: "preparing" | "ready" | "picked_up",
+) {
+  await verifyAdmin();
+
+  if (!["preparing", "ready", "picked_up"].includes(status)) {
+    return { error: "Invalid order status" };
+  }
+
+  const db = getAdminDb();
+  if (!db) return { error: "Firebase admin is not configured" };
+
+  const now = new Date().toISOString();
+  const updates: Record<string, unknown> = {
+    status,
+    updated_at: now,
+  };
+  if (status === "ready") updates.ready_at = now;
+  if (status === "picked_up") updates.picked_up_at = now;
+
+  await db.collection("orders").doc(id).set(updates, { merge: true });
+
+  revalidatePath("/admin/orders");
+  revalidatePath("/account/orders");
   return { success: true };
 }

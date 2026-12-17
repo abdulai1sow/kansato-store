@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import Stripe from "stripe";
 import { getCurrentSession } from "@/lib/firebase/server";
 import { getAdminDb } from "@/lib/firebase/admin";
+import { isWeightedMeat } from "@/lib/categories";
 
 const MAX_LINE_ITEMS = 100;
 const MAX_QUANTITY = 99;
@@ -41,8 +42,8 @@ function normalizeLineItems(input: CheckoutLineItem[]) {
       !item ||
       typeof item.productId !== "string" ||
       !item.productId.trim() ||
-      !Number.isInteger(item.quantity) ||
-      item.quantity < 1 ||
+      !Number.isFinite(item.quantity) ||
+      item.quantity < 0.5 ||
       item.quantity > MAX_QUANTITY
     ) {
       return null;
@@ -66,6 +67,8 @@ type CatalogProduct = {
   name: string;
   price: number;
   stock: number;
+  category: string;
+  subcategory: string | null;
 };
 
 export async function createCheckoutSession(
@@ -98,7 +101,13 @@ export async function createCheckoutSession(
     const price = Number(data.price);
     const stock = Number(data.stock);
     if (!name || !Number.isInteger(price) || price < 1 || stock < 0) return;
-    productsById.set(snapshot.id, { name, price, stock });
+    productsById.set(snapshot.id, {
+      name,
+      price,
+      stock,
+      category: typeof data.category === "string" ? data.category : "Grocery",
+      subcategory: typeof data.subcategory === "string" ? data.subcategory : null,
+    });
   });
 
   if (productsById.size !== items.length) {
@@ -106,28 +115,37 @@ export async function createCheckoutSession(
   }
 
   const stripeLineItems: Stripe.Checkout.SessionCreateParams.LineItem[] = [];
-  const fulfillmentItems: Array<{ productId: string; quantity: number }> = [];
+  const fulfillmentItems: Array<{
+    productId: string;
+    name: string;
+    quantity: number;
+    unitPrice: number;
+  }> = [];
 
   for (const item of items) {
     const product = productsById.get(item.productId)!;
-    if (item.quantity > product.stock) {
-      return { error: "One or more items are out of stock." };
+    const weighted = isWeightedMeat(product);
+    const quantity = weighted ? Math.round(item.quantity * 2) / 2 : Math.floor(item.quantity);
+    if (quantity !== item.quantity || quantity < 0.5 || item.quantity > product.stock) {
+      return { error: "One or more items have an invalid quantity." };
     }
 
     stripeLineItems.push({
-      quantity: item.quantity,
+      quantity: 1,
       price_data: {
         currency: "usd",
-        unit_amount: product.price,
+        unit_amount: Math.round(product.price * quantity),
         product_data: {
-          name: product.name,
+          name: weighted ? `${product.name} (${quantity} lb)` : product.name,
           metadata: { product_id: item.productId },
         },
       },
     });
     fulfillmentItems.push({
       productId: item.productId,
-      quantity: item.quantity,
+      name: product.name,
+      quantity,
+      unitPrice: product.price,
     });
   }
 

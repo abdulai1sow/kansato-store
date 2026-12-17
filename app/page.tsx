@@ -13,6 +13,7 @@ const FALLBACK_PRODUCTS: Array<{
   stripe_price_id: string | null;
   stock: number;
   category: string;
+  subcategory?: string | null;
 }> = [
   {
     id: "fallback-1",
@@ -147,6 +148,7 @@ function mergeProductsWithFallback(
     stripe_price_id?: string | null;
     stock?: number;
     category?: string;
+    subcategory?: string | null;
   }>,
 ) {
   const byName = new Map<string, (typeof FALLBACK_PRODUCTS)[number]>();
@@ -167,6 +169,7 @@ function mergeProductsWithFallback(
       stripe_price_id: product.stripe_price_id ?? null,
       stock: Number(product.stock ?? 0),
       category: product.category ?? "Grocery",
+      subcategory: product.subcategory ?? null,
     });
   }
 

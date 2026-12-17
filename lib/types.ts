@@ -7,4 +7,5 @@ export type Product = {
   stripe_price_id: string | null;
   stock: number;
   category: string;
+  subcategory?: string | null;
 };

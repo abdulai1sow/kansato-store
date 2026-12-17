@@ -49,6 +49,13 @@ export function AuthStatus({
       <span className="hidden max-w-[10rem] truncate text-[11px] font-semibold uppercase tracking-[0.14em] text-ink/50 sm:inline">
         {email}
       </span>
+      <a
+        href="/account/orders"
+        className="h-10 rounded-full bg-white/70 px-4 text-[11px] font-semibold uppercase tracking-[0.16em] text-ink/70 ring-1 ring-ink/10 transition hover:text-ink hover:ring-ink/20"
+        style={{ display: "inline-flex", alignItems: "center" }}
+      >
+        Orders
+      </a>
       <button
         type="button"
         onClick={onSignOut}
