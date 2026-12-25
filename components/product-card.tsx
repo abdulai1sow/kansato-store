@@ -168,7 +168,9 @@ export function ProductCard({ product }: { product: Product }) {
               </span>
               <button
                 type="button"
-                onClick={() => setPounds((value) => Math.min(product.stock, value + 0.5))}
+                onClick={() =>
+                  setPounds((value) => Math.min(product.stock, value + 0.5))
+                }
                 disabled={pounds >= product.stock}
                 className="h-10 w-10 rounded-full bg-white text-lg text-ink/70 ring-1 ring-ink/10 disabled:opacity-35"
               >

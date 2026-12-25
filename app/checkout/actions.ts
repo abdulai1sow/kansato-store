@@ -106,7 +106,8 @@ export async function createCheckoutSession(
       price,
       stock,
       category: typeof data.category === "string" ? data.category : "Grocery",
-      subcategory: typeof data.subcategory === "string" ? data.subcategory : null,
+      subcategory:
+        typeof data.subcategory === "string" ? data.subcategory : null,
     });
   });
 
@@ -125,8 +126,14 @@ export async function createCheckoutSession(
   for (const item of items) {
     const product = productsById.get(item.productId)!;
     const weighted = isWeightedMeat(product);
-    const quantity = weighted ? Math.round(item.quantity * 2) / 2 : Math.floor(item.quantity);
-    if (quantity !== item.quantity || quantity < 0.5 || item.quantity > product.stock) {
+    const quantity = weighted
+      ? Math.round(item.quantity * 2) / 2
+      : Math.floor(item.quantity);
+    if (
+      quantity !== item.quantity ||
+      quantity < 0.5 ||
+      item.quantity > product.stock
+    ) {
       return { error: "One or more items have an invalid quantity." };
     }
 

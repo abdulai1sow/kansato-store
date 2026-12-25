@@ -154,7 +154,8 @@ export function CartPanel() {
                           onClick={() =>
                             setQuantity(
                               line.product.id,
-                              line.quantity - (isWeightedMeat(line.product) ? 0.5 : 1),
+                              line.quantity -
+                                (isWeightedMeat(line.product) ? 0.5 : 1),
                             )
                           }
                           className="h-8 w-8 text-ink/70 hover:bg-mist hover:text-ink"
@@ -162,7 +163,8 @@ export function CartPanel() {
                           −
                         </button>
                         <span className="w-12 text-center text-sm tabular-nums">
-                          {line.quantity}{isWeightedMeat(line.product) ? " lb" : ""}
+                          {line.quantity}
+                          {isWeightedMeat(line.product) ? " lb" : ""}
                         </span>
                         <button
                           type="button"
@@ -170,7 +172,8 @@ export function CartPanel() {
                           onClick={() =>
                             setQuantity(
                               line.product.id,
-                              line.quantity + (isWeightedMeat(line.product) ? 0.5 : 1),
+                              line.quantity +
+                                (isWeightedMeat(line.product) ? 0.5 : 1),
                             )
                           }
                           disabled={line.quantity >= line.product.stock}

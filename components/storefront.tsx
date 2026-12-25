@@ -55,13 +55,18 @@ function StorefrontView({
   const meatSubcategories = useMemo(() => {
     const present = new Set(
       products
-        .filter((product) => product.category === "Meats" && product.subcategory)
+        .filter(
+          (product) => product.category === "Meats" && product.subcategory,
+        )
         .map((product) => product.subcategory as string),
     );
     return [
       ...MEAT_SUBCATEGORIES.filter((name) => present.has(name)),
       ...Array.from(present).filter(
-        (name) => !MEAT_SUBCATEGORIES.includes(name as (typeof MEAT_SUBCATEGORIES)[number]),
+        (name) =>
+          !MEAT_SUBCATEGORIES.includes(
+            name as (typeof MEAT_SUBCATEGORIES)[number],
+          ),
       ),
     ];
   }, [products]);

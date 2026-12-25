@@ -121,7 +121,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
         line.product.id === product.id
           ? {
               ...line,
-              quantity: Math.min(existing.quantity + normalizedQuantity, product.stock),
+              quantity: Math.min(
+                existing.quantity + normalizedQuantity,
+                product.stock,
+              ),
             }
           : line,
       );

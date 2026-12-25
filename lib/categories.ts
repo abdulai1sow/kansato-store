@@ -43,6 +43,11 @@ export function withCategory(product: ProductRow): Product {
   };
 }
 
-export function isWeightedMeat(product: Pick<Product, "category" | "subcategory">) {
-  return product.category === "Meats" && (product.subcategory === "Beef" || product.subcategory === "Goat");
+export function isWeightedMeat(
+  product: Pick<Product, "category" | "subcategory">,
+) {
+  return (
+    product.category === "Meats" &&
+    (product.subcategory === "Beef" || product.subcategory === "Goat")
+  );
 }

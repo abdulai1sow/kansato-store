@@ -43,7 +43,8 @@ export async function createProductAction(input: AdminProductInput) {
 
   const stock = Math.max(0, Math.floor(Number(input.stock) || 0));
   const category = input.category.trim() || "Home";
-  const subcategory = category === "Meats" ? input.subcategory?.trim() || null : null;
+  const subcategory =
+    category === "Meats" ? input.subcategory?.trim() || null : null;
   let stripePriceId = input.stripe_price_id?.trim() || null;
 
   // Auto-generate Stripe product & price if not provided and Stripe is configured
