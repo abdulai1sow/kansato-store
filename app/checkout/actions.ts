@@ -75,6 +75,27 @@ export async function createCheckoutSession(
   lineItems: CheckoutLineItem[],
   options: CheckoutOptions = {},
 ): Promise<CheckoutResult> {
+  try {
+    return await createCheckoutSessionInternal(lineItems, options);
+  } catch (error) {
+    console.error("Checkout session creation failed", {
+      message: error instanceof Error ? error.message : "unknown",
+      code:
+        error && typeof error === "object" && "code" in error
+          ? String(error.code)
+          : undefined,
+    });
+    return {
+      error:
+        "Checkout is temporarily unavailable. Please verify Firebase Admin and Stripe configuration, then try again.",
+    };
+  }
+}
+
+async function createCheckoutSessionInternal(
+  lineItems: CheckoutLineItem[],
+  options: CheckoutOptions,
+): Promise<CheckoutResult> {
   const items = normalizeLineItems(lineItems);
   if (!items) return { error: "Invalid line items." };
 

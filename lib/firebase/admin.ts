@@ -2,28 +2,43 @@ import { cert, getApps, initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
 
+function getPrivateKey() {
+  let key = process.env.FIREBASE_PRIVATE_KEY?.trim();
+  if (!key) return null;
+
+  if (
+    (key.startsWith('"') && key.endsWith('"')) ||
+    (key.startsWith("'") && key.endsWith("'"))
+  ) {
+    key = key.slice(1, -1);
+  }
+
+  return key.replace(/\\n/g, "\n");
+}
+
 export function getFirebaseAdmin() {
   try {
     if (getApps().length === 0) {
-      const projectId = process.env.FIREBASE_PROJECT_ID;
-      const clientEmail = process.env.FIREBASE_CLIENT_EMAIL;
-      const privateKey = process.env.FIREBASE_PRIVATE_KEY?.replace(
-        /\\n/g,
-        "\n",
-      );
+      const projectId = process.env.FIREBASE_PROJECT_ID?.trim();
+      const clientEmail = process.env.FIREBASE_CLIENT_EMAIL?.trim();
+      const privateKey = getPrivateKey();
 
-      if (projectId && clientEmail && privateKey) {
-        initializeApp({
-          credential: cert({ projectId, clientEmail, privateKey }),
-          projectId,
-        });
-      } else {
-        initializeApp({ projectId: projectId ?? "demo-kansato-store" });
+      if (!projectId || !clientEmail || !privateKey) {
+        console.error("Firebase Admin is missing server environment variables.");
+        return null;
       }
+
+      initializeApp({
+        credential: cert({ projectId, clientEmail, privateKey }),
+        projectId,
+      });
     }
 
     return getApps()[0];
-  } catch {
+  } catch (error) {
+    console.error("Firebase Admin initialization failed", {
+      message: error instanceof Error ? error.message : "unknown",
+    });
     return null;
   }
 }
