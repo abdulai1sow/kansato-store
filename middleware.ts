@@ -1,4 +1,4 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { type NextRequest } from "next/server";
 
 const PROTECTED_PREFIXES = ["/checkout", "/profile", "/admin"];
 
@@ -9,7 +9,7 @@ export async function middleware(request: NextRequest) {
   );
 
   if (!isProtected) {
-    return NextResponse.next();
+    return;
   }
 
   const sessionCookie = request.cookies.get("kansato_session")?.value;
@@ -17,10 +17,8 @@ export async function middleware(request: NextRequest) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.searchParams.set("next", pathname);
-    return NextResponse.redirect(url);
+    return Response.redirect(url);
   }
-
-  return NextResponse.next();
 }
 
 export const config = {

@@ -132,7 +132,7 @@ function normalizeOrder(
       {
         productId: entry.productId,
         name: String(entry.name ?? "Product"),
-        quantity: Math.max(0, Math.floor(Number(entry.quantity ?? 0))),
+        quantity: Math.max(0, Number(entry.quantity ?? 0)),
         unitPrice: Math.max(0, Math.floor(Number(entry.unitPrice ?? 0))),
       },
     ];

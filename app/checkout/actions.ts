@@ -153,7 +153,7 @@ async function createCheckoutSessionInternal(
     if (
       quantity !== item.quantity ||
       quantity < 0.5 ||
-      item.quantity > product.stock
+      quantity > product.stock
     ) {
       return { error: "One or more items have an invalid quantity." };
     }

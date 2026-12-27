@@ -24,7 +24,9 @@ export function getFirebaseAdmin() {
       const privateKey = getPrivateKey();
 
       if (!projectId || !clientEmail || !privateKey) {
-        console.error("Firebase Admin is missing server environment variables.");
+        console.error(
+          "Firebase Admin requires FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL, and FIREBASE_PRIVATE_KEY environment variables.",
+        );
         return null;
       }
 
