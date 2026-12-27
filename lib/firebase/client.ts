@@ -36,9 +36,18 @@ const missingConfigKeys = Object.entries(firebaseConfig)
 function assertFirebaseReady() {
   if (missingConfigKeys.length > 0) {
     throw new Error(
-      `Missing Firebase config values: ${missingConfigKeys.join(", ")}. Add them to .env.local before signing up.`,
+      `Missing Firebase config values: ${missingConfigKeys.join(", ")}. Configure them in Vercel Environment Variables before signing in.`,
     );
   }
+}
+
+function getFirebaseServices() {
+  assertFirebaseReady();
+  const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
+  const auth = getAuth(app);
+  const db = getFirestore(app);
+  setPersistence(auth, browserLocalPersistence).catch(() => undefined);
+  return { auth, db };
 }
 
 function writeSessionCookie(uid: string, email: string | null) {
@@ -48,13 +57,8 @@ function writeSessionCookie(uid: string, email: string | null) {
   document.cookie = `kansato_session=${value}; path=/; max-age=3600; SameSite=Lax`;
 }
 
-const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
-export const auth = getAuth(app);
-export const db = getFirestore(app);
-
-setPersistence(auth, browserLocalPersistence).catch(() => undefined);
-
 export function listenToAuthState(callback: (user: User | null) => void) {
+  const { auth } = getFirebaseServices();
   return onAuthStateChanged(auth, callback);
 }
 
@@ -68,6 +72,7 @@ async function createUserProfile(
   },
 ) {
   try {
+    const { db } = getFirebaseServices();
     await setDoc(doc(db, "users", uid), {
       email: input.email,
       fullName: input.fullName,
@@ -92,8 +97,7 @@ export async function signUpWithEmailAndPassword(input: {
   age: number;
   phone: string;
 }) {
-  assertFirebaseReady();
-
+  const { auth } = getFirebaseServices();
   const credential = await createUserWithEmailAndPassword(
     auth,
     input.email,
@@ -120,8 +124,7 @@ export async function signInWithEmailAndPassword(
   email: string,
   password: string,
 ) {
-  assertFirebaseReady();
-
+  const { auth } = getFirebaseServices();
   const credential = await firebaseSignInWithEmailAndPassword(
     auth,
     email,
@@ -132,11 +135,13 @@ export async function signInWithEmailAndPassword(
 }
 
 export async function signOutUser() {
+  const { auth } = getFirebaseServices();
   await firebaseSignOut(auth);
   document.cookie = "kansato_session=; path=/; max-age=0; SameSite=Lax";
 }
 
 export async function getUserProfile(uid: string) {
+  const { db } = getFirebaseServices();
   const snapshot = await getDoc(doc(db, "users", uid));
   return snapshot.exists() ? snapshot.data() : null;
 }
@@ -147,5 +152,6 @@ export async function isUserAdmin(uid: string) {
 }
 
 export function getProductsCollection() {
+  const { db } = getFirebaseServices();
   return collection(db, "products");
 }
