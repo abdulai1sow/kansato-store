@@ -30,7 +30,7 @@ const firebaseConfig = {
 };
 
 const missingConfigKeys = Object.entries(firebaseConfig)
-  .filter(([, value]) => !value)
+  .filter(([key, value]) => key !== "measurementId" && !value)
   .map(([key]) => key);
 
 function assertFirebaseReady() {
